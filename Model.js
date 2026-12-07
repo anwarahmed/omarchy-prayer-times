@@ -48,6 +48,24 @@ function parseIpLocation(raw) {
   }
 }
 
+// Fallback for when wttr.in is down (it returns HTTP 500 for long
+// stretches): ipinfo.io/json gives IP-detected coordinates as "lat,lon" in
+// `loc`, plus city and a two-letter country code.
+function parseIpinfoLocation(raw) {
+  try {
+    var data = JSON.parse(String(raw || ""))
+    var parts = String((data && data.loc) || "").split(",")
+    if (parts.length !== 2) return null
+    var lat = parseFloat(parts[0])
+    var lon = parseFloat(parts[1])
+    if (isNaN(lat) || isNaN(lon)) return null
+    var name = [data.city, data.country].filter(function(p) { return !!p }).join(", ")
+    return { name: name, latitude: lat, longitude: lon }
+  } catch (e) {
+    return null
+  }
+}
+
 function pad2(n) {
   n = Math.floor(n)
   return (n < 10 ? "0" : "") + n
@@ -207,6 +225,7 @@ if (typeof module !== "undefined") {
   module.exports = {
     parseLocationFile: parseLocationFile,
     parseIpLocation: parseIpLocation,
+    parseIpinfoLocation: parseIpinfoLocation,
     pad2: pad2,
     dateParam: dateParam,
     stripTimezone: stripTimezone,

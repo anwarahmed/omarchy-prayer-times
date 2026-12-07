@@ -12,7 +12,8 @@ import "Model.js" as Model
 // Location: reused from ~/.local/state/omarchy/settings/weather.json (the
 // same file `omarchy-weather-location` and the Weather bar widget use), so
 // this widget tracks wherever weather is already configured for. If that
-// file has no coordinates yet, falls back to IP geolocation.
+// file has no coordinates yet, falls back to IP geolocation (wttr.in, then
+// ipinfo.io if wttr.in fails).
 //
 // Times: fetched from the Aladhan API (https://aladhan.com/prayer-times-api)
 // for today and tomorrow (tomorrow only to resolve the countdown after
@@ -98,7 +99,7 @@ Panel {
       root.locationFromIp = false
       root.locationResolving = false
       root.fetchTimings()
-    } else if (!ipLocationProc.running) {
+    } else if (!ipLocationProc.running && !ipinfoLocationProc.running) {
       ipLocationProc.running = true
     }
   }
@@ -110,17 +111,33 @@ Panel {
       waitForEnd: true
       onStreamFinished: {
         var parsed = Model.parseIpLocation(text)
-        if (parsed) {
-          root.locationResolving = false
-          root.locationRetries = 0
-          root.locationState = parsed
-          root.locationFromIp = true
-          root.fetchTimings()
-        } else {
-          root.scheduleLocationRetry()
-        }
+        if (parsed) root.applyIpLocation(parsed)
+        else if (!ipinfoLocationProc.running) ipinfoLocationProc.running = true
       }
     }
+  }
+
+  // Fallback IP geolocation for when wttr.in fails (it serves HTTP 500 for
+  // long stretches, which left the widget with no location and an empty bar).
+  Process {
+    id: ipinfoLocationProc
+    command: ["curl", "-fsS", "--max-time", "8", "https://ipinfo.io/json"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var parsed = Model.parseIpinfoLocation(text)
+        if (parsed) root.applyIpLocation(parsed)
+        else root.scheduleLocationRetry()
+      }
+    }
+  }
+
+  function applyIpLocation(parsed) {
+    root.locationResolving = false
+    root.locationRetries = 0
+    root.locationState = parsed
+    root.locationFromIp = true
+    root.fetchTimings()
   }
 
   function scheduleLocationRetry() {
@@ -132,7 +149,7 @@ Panel {
   Timer {
     id: locationRetryTimer
     interval: 4000
-    onTriggered: if (!ipLocationProc.running) ipLocationProc.running = true
+    onTriggered: if (!ipLocationProc.running && !ipinfoLocationProc.running) ipLocationProc.running = true
   }
 
   // ---- Prayer time fetching ---------------------------------------------
