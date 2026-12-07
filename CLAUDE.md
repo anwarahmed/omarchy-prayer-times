@@ -80,7 +80,7 @@ works if a mosque is wanted. Check a candidate by rendering it, e.g.
   arrays here.
 
 - **`Model.js`** — pure helpers with no Quickshell/QML dependency: parsing
-  `weather.json` and the wttr.in IP-geolocation response, building the day's
+  `weather.json` and the wttr.in and ipinfo.io IP-geolocation responses, building the day's
   prayer schedule, finding the next prayer, and formatting times/countdowns.
   Anything that can be expressed as a pure function of inputs → output belongs
   here rather than in `Panel.qml`, both for testability and so the two files
@@ -96,7 +96,10 @@ works if a mosque is wanted. Check a candidate by rendering it, e.g.
     curling `https://wttr.in/?format=j1` and reading `nearest_area` — see the
     comment in `Model.js` on why coordinates come from wttr.in's IP detection
     rather than geocoding a bare city name (ambiguous results, e.g.
-    "Scarborough" → Tobago instead of the intended Toronto suburb).
+    "Scarborough" → Tobago instead of the intended Toronto suburb). wttr.in
+    returns HTTP 500 for long stretches, so when it fails the widget tries
+    `https://ipinfo.io/json` (coordinates in `loc`) before the retry timer
+    starts over with wttr.in (since 1.0.4).
   - **Prayer time fetching**: curls the
     [Aladhan API](https://aladhan.com/prayer-times-api)
     (`api.aladhan.com/v1/timings/{DD-MM-YYYY}`) for both today and tomorrow —
